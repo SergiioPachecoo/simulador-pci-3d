@@ -1,0 +1,13 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Colección exclusiva de proyectos PCI ligeros en JSON (< 90 KB, sin vídeos ni fotos -> Plan Spark 0,00 EUR)
+    match /proyectos_pci/{docId} {
+      allow read: if true;
+      allow create: if request.resource.data.keys().hasOnly(['name', 'createdAt', 'payloadJson'])
+                    && request.resource.data.payloadJson is string
+                    && request.resource.data.payloadJson.size() < 95000;
+      allow update, delete: if false;
+    }
+  }
+}

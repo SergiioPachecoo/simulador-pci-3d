@@ -1,0 +1,904 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PCI 3D Studio · Simulación Hidráulica, Verificador Normativo &amp; CFD</title>
+  <script type="importmap">
+  {
+    "imports": {
+      "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+      "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+    }
+  }
+  </script>
+  <script src="https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.worker.min.js"></script>
+  <style>
+/* __INLINE_CSS__ */
+  </style>
+</head>
+<body class="v2-light-theme">
+  <!-- Slot JSON para exportación autocontenida .HTML y enlaces de cliente -->
+  <script id="embedded-cype-project" type="application/json">null</script>
+
+  <!-- Drag & Drop Multi-Formato Efímero -->
+  <div id="dropOverlay" class="drop-overlay">
+    <div class="drop-card">
+      <div class="drop-badge">INGESTA EFÍMERA 0,00 € · CERO ALMACENAMIENTO DE VÍDEOS/FOTOS</div>
+      <div class="drop-title">Suelta tus archivos (.ZIP, .PDF CYPE/Memoria, .DXF, .DOCX, Fotos o Vídeo .MP4)</div>
+      <div class="drop-sub">
+        Se extraerán nudos, tuberías, cotas CAD y geometría 3D en la memoria local de tu navegador.<br />
+        Los vídeos e imágenes se destruyen automáticamente tras levantar el escenario.
+      </div>
+    </div>
+  </div>
+
+  <!-- POPOVER TÉCNICO DE CLIC DERECHO (ACABADO REAL / PRESIÓN / VELOCIDAD / DN / ISOTERMAS CFD) -->
+  <div id="rightClickHelpPopover" class="rc-help-popover" role="dialog" aria-hidden="true">
+    <div class="rc-head">
+      <span id="rcHelpBadge" class="rc-badge">FICHA NORMATIVA</span>
+      <button id="rcHelpClose" class="insp-close" title="Cerrar">✕</button>
+    </div>
+    <div id="rcHelpTitle" class="rc-title">Acabado Real</div>
+    <div id="rcHelpBody" class="rc-body"></div>
+    <div class="rc-foot">Clic izquierdo: activar capa · Clic derecho: ver esta explicación técnica</div>
+  </div>
+
+  <!-- TOOLTIP EXPLICATIVO INSTANTÁNEO AL PASAR EL RATÓN POR ENCIMA DE CUALQUIER OPCIÓN -->
+  <div id="smartHoverTooltip" class="smart-hover-tooltip" role="tooltip" aria-hidden="true">
+    <div class="sht-head">
+      <span id="shtBadge" class="sht-badge">GUÍA RÁPIDA</span>
+    </div>
+    <div id="shtTitle" class="sht-title">Opción del Simulador</div>
+    <div id="shtBody" class="sht-body"></div>
+    <div id="shtNorma" class="sht-norma"></div>
+  </div>
+
+  <!-- CABECERA SUPERIOR ARQUITECTÓNICA LIMPIA (DISEÑO v2) -->
+  <header class="top-bar">
+    <div class="brand-group">
+      <div class="pci-brand-mark"><span class="pci-brand-word">PCI 3D</span><span class="pci-brand-div">STUDIO</span></div>
+      <select id="projectSelect" class="project-select" title="Seleccionar instalación o versión activa (los proyectos parejos v.1, v.2... se agrupan juntos)"></select>
+      <button id="btnPairedVersions" class="top-btn paired-ver-pill" title="Abrir Biblioteca de Proyectos Guardados y Comparador de Versiones Parejas (v.1 vs v.2)">
+        🗂 Proyectos
+      </button>
+      <button id="ocaHeaderBadge" class="oca-pill cond" title="Abrir Verificador Previo Normativo (29 normas en código) y Asistente Técnico">
+        ● OCA
+      </button>
+    </div>
+
+    <nav class="top-actions" aria-label="Herramientas principales">
+      <input type="file" id="cypePdfInput" multiple accept=".pdf,.zip,.json,.dxf,.docx,.png,.jpg,.jpeg,.webp,.mp4,.webm,.mov" style="display:none" />
+      <input type="file" id="cadFloorImageInput" accept=".dxf,.png,.jpg,.jpeg,.webp" style="display:none" />
+
+      <div class="nav-cluster">
+        <button id="btnOpenIngestModal" class="top-btn btn-primary-pci" title="Crear un proyecto nuevo desde cero (sin archivos) o subir CYPE / DXF (creando versión v.2 automática si actualiza un proyecto existente)">
+          ＋ Nuevo / Subir
+        </button>
+        <button id="btnImportPdf" class="top-btn" style="display:none">+ Importar ZIP / PDF</button>
+        <button id="btnOpenAuditChat" class="top-btn" title="Auditoría Normativa OCA (29 normas codificadas) y Chat Coloquial en directo">
+          Auditoría &amp; Chat
+        </button>
+        <button id="btnOpenFdsModal" class="top-btn" title="Generador gratuito de archivos oficiales NIST FDS v6 (.fds) + Ejecución Cloud 0 €">
+          CFD NIST FDS
+        </button>
+        <button id="btnMemoriaSheet" class="top-btn" title="Ver Resumen Técnico de la Memoria Justificativa">
+          Memoria
+        </button>
+      </div>
+
+      <div class="nav-cluster">
+        <button id="btnOpenReportModal" class="top-btn" title="Generar Proyecto de Conclusión con vistas, planos y Enlace Web para el Cliente">
+          Informe &amp; Link
+        </button>
+        <button id="btnOpenVideoModal" class="top-btn" title="Grabar y descargar vídeo Full HD 1080p comprimido para correo (≤ 14 MB)">
+          Vídeo HD
+        </button>
+        <button id="btnStopRecordingTop" class="top-btn rec-live-btn" style="display:none" title="Detener grabación ahora y guardar MP4">
+          ● REC 00:00 — Guardar
+        </button>
+        <button id="btnExportHtml" class="top-btn" title="Descargar archivo .HTML portátil autocontenido">
+          Exportar
+        </button>
+        <button id="btnPresentation" class="top-btn" title="Ocultar controles avanzados para presentación limpia a cliente">
+          Vista Cliente
+        </button>
+      </div>
+
+      <div class="nav-cluster util-cluster">
+        <button id="btnThemeToggleV2" class="top-btn icon-pill" title="Alternar entre interfaz clara de estudio y modo oscuro">
+          ☀ Claro
+        </button>
+        <a href="Simulador_3D_PCI_CYPE_V1.html" target="_blank" class="top-btn v1-link-btn" title="Abrir la Versión v1 clásica guardada intacta">
+          ↺ Ir a v1
+        </a>
+      </div>
+    </nav>
+  </header>
+
+  <!-- ESPACIO DE TRABAJO 3D DESPEJADO -->
+  <main class="workspace">
+    <!-- LIENZO 3D THREE.JS A PANTALLA COMPLETA -->
+    <div id="viewport3d"></div>
+
+    <!-- PÍLDORA SUPERIOR DE ESTADO EN VIVO (FINA Y DESPEJADA) -->
+    <div class="top-status-wrap">
+      <div id="statusBanner" class="status-banner standby">
+        Inicializando estudio 3D hidráulico Hazen-Williams y motor normativo...
+      </div>
+    </div>
+
+    <!-- BOTONES RÁPIDOS DE PLEGADO DE PANELES LATERALES PARA ABRIR EL VISOR 3D AL 100% -->
+    <button id="btnToggleLeftDrawer" class="drawer-collapse-tab left-tab" title="Plegar o desplegar panel izquierdo de controles">◀</button>
+    <button id="btnToggleRightDrawer" class="drawer-collapse-tab right-tab" title="Plegar o desplegar panel derecho de telemetría">▶</button>
+
+    <!-- TARJETA EN VIVO DE PLAN DE EVACUACIÓN Y AUTOPROTECCIÓN (SE ACTIVA CON FUEGO O CON EL BOTÓN EVACUACIÓN) -->
+    <div id="evacLiveHudCard" class="evac-live-hud-card" style="display:none">
+      <div class="evac-hud-head">
+        <div>
+          <span id="evacHudBadge" class="evac-hud-badge">PLAN DE EVACUACIÓN · UNE 23034</span>
+          <div id="evacHudTitle" class="evac-hud-title">Rutas de Evacuación y Puntos de Encuentro</div>
+        </div>
+        <button id="evacHudCloseBtn" class="insp-close" title="Ocultar ficha (mantiene las vías pintadas en el suelo)">✕</button>
+      </div>
+      <div id="evacHudBody" class="evac-hud-body"></div>
+    </div>
+
+    <!-- DOCK INFERIOR FLOTANTE ESTILO ESTUDIO ARQUITECTÓNICO (NO TAPA EL MODELO 3D) -->
+    <div class="bottom-floating-dock">
+      <div class="dock-section">
+        <span class="dock-lbl">Capas Tubería</span>
+        <div class="mode-pills" title="Clic izquierdo: activar capa · Clic derecho: ver explicación técnica y normativa">
+          <button class="mode-pill active" data-mode="ral3000" data-help-key="ral3000">Acabado Real</button>
+          <button class="mode-pill" data-mode="pressure" data-help-key="pressure">Presión (bar)</button>
+          <button class="mode-pill" data-mode="velocity" data-help-key="velocity">Velocidad (m/s)</button>
+          <button class="mode-pill" data-mode="dn" data-help-key="dn">Diámetro DN</button>
+        </div>
+        <button id="btnThermalMap" class="dock-btn" data-help-key="isotherms" title="Clic izq.: activar mapa térmico en techo · Clic dcho.: explicación Alpert + RTI">
+          Isotermas CFD
+        </button>
+        <button id="btnCadFloorPlan" class="dock-btn" data-help-key="cad_floor" title="Clic izq.: mostrar/ocultar calco CAD 1:1 sobre el suelo · Clic dcho.: cargar plano .DXF o imagen .PNG/.JPG">
+          📐 Plano CAD
+        </button>
+        <button id="btnBieCoverage" class="dock-btn" data-help-key="bie_coverage" title="Clic izq.: ver anillos de cobertura BIE (25+5 m) e Hidrantes (40 m) y zonas ciegas · Clic dcho.: colocar BIEs/Hidrantes en 3D">
+          🎯 Cobertura BIE
+        </button>
+        <button id="btnEvacPlan" class="dock-btn" data-help-key="evac_plan" title="Clic izq.: mostrar vías de evacuación fotoluminiscentes en suelo y Plan de Autoprotección (también se activa solo al haber fuego) · Clic dcho.: ver ficha normativa CTE DB-SI 3 / RSCIEI">
+          🏃 Evacuación
+        </button>
+        <button id="btnModeLegendInfo" class="dock-help-btn" title="Ver guía completa de capas (también disponible con clic derecho sobre cada botón)">
+          ?
+        </button>
+      </div>
+
+      <span class="dock-divider"></span>
+
+      <div class="dock-section">
+        <select id="fpModeSelect" class="dock-select" title="Cambiar entre cámara orbital 3D, paseo libre a pie (1,70 m) o vista desde los ojos de cada operario">
+          <option value="off">🎥 Cámara Orbital 3D</option>
+          <option value="free">🚶 1ª Persona Libre (WASD)</option>
+        </select>
+        <button id="btnToggleCampus" class="dock-btn active" title="Activar o desactivar el entorno industrial 3D limpio alrededor de la instalación">
+          Entorno 3D: ON
+        </button>
+        <button id="btnToggleLabels" class="dock-btn active" title="Mostrar u ocultar etiquetas técnicas 3D">
+          Etiquetas
+        </button>
+        <button id="btnCamCampus" class="dock-btn" title="Vista aérea general del complejo industrial 3D">
+          Complejo
+        </button>
+        <button id="btnCamAltillo" class="dock-btn" title="Encuadrar interior del Bajo Altillo R-60 (21 rociadores colgantes K-80)">
+          Bajo Altillo
+        </button>
+        <button id="btnResetCam" class="dock-btn" title="Centrar vista general 3D">
+          Centrar
+        </button>
+      </div>
+    </div>
+
+    <!-- AVISO EN MODO PRIMERA PERSONA -->
+    <div id="fpHudHint" class="fp-hud-hint" style="display:none">
+      <strong>VISTA 1ª PERSONA ACTIVA</strong> · <code>W A S D</code> / Flechas caminar · Arrastrar ratón mirar · <code>E / Q</code> cota · <code>ESC</code> salir
+    </div>
+
+    <!-- ================================================================== -->
+    <!-- 1. MODAL DE NUEVO PROYECTO (SUBIR CYPE/DXF v.2 O CREAR DESDE CERO) -->
+    <!-- ================================================================== -->
+    <div id="ingestStudioModal" class="floating-modal ingest-modal">
+      <div class="vs-head">
+        <div>
+          <span class="vs-title">Nuevo Proyecto PCI o Nueva Versión Pareja (v.2, v.3...)</span>
+          <span class="vs-badge">GUARDADO PERSISTENTE + 0 €</span>
+        </div>
+        <button id="ingestCloseBtn" class="insp-close" title="Cerrar">✕</button>
+      </div>
+
+      <div class="audit-tabs">
+        <button class="audit-tab active" data-ingest-tab="upload">📂 Subir CYPE / Plano DXF / Archivos</button>
+        <button class="audit-tab" data-ingest-tab="scratch">✨ Diseñar desde Cero (Sin Archivos)</button>
+      </div>
+
+      <!-- PESTAÑA 1A: SUBIR DOCUMENTACIÓN / NUEVA REVISIÓN CYPE -->
+      <div id="ingestTabUpload" class="vs-body">
+        <div class="privacy-zero-banner">
+          <strong>Versionado Inteligente Sin Sobrescribir:</strong> Si subes un cálculo CYPE actualizado de una obra existente (ej. <em>Nave 12</em>), la web <strong>no borra la v.1</strong>: detecta automáticamente el proyecto parejo y crea <strong>v.2</strong> para que puedas compararlos siempre. Vídeos y fotos se procesan solo en RAM (<code>0 bytes</code> en nube).
+        </div>
+
+        <div class="btn-row">
+          <div class="field-row">
+            <div class="field-label"><span>Emparejar versión con proyecto</span></div>
+            <select id="ingestTargetFamilySelect" class="ctrl-input">
+              <option value="">🔍 Detectar automáticamente (crea v.2 si coincide o v.1 si es obra nueva)</option>
+            </select>
+          </div>
+          <div class="field-row">
+            <div class="field-label"><span>Etiqueta de revisión (opcional)</span></div>
+            <input type="text" id="ingestVersionNoteInput" class="ctrl-text" placeholder="Ej: Recálculo CYPE K=115 / Anillo DN100" />
+          </div>
+        </div>
+
+        <div id="ingestDropBox" class="ingest-drop-box">
+          <div class="idb-icon">📂</div>
+          <div class="idb-title">Arrastra tus archivos aquí o haz clic para examinar</div>
+          <div class="idb-sub">
+            Combina libremente: <strong>Listado CYPE (<code>.PDF / .ZIP</code>)</strong> + <strong>Plano CAD (<code>.DXF</code> calco 1:1 en suelo 3D)</strong> + <strong>Memoria (<code>.DOCX</code>)</strong> + <strong>Fotos / Vídeo (<code>.MP4 / .JPG</code>)</strong>
+          </div>
+          <button id="btnBrowseIngestFiles" class="btn btn-free-video" style="margin-top:8px;width:auto;padding:7px 16px">
+            Seleccionar Archivos...
+          </button>
+        </div>
+
+        <div class="field-row">
+          <div class="field-label"><span>API Key gratuita Google Gemini (opcional, solo para visión paramétrica de fotos/vídeo)</span></div>
+          <input type="password" id="geminiApiKeyInput" class="ctrl-text" placeholder="Opcional: AIzaSy... (Google AI Studio Free Tier 0 €)" />
+        </div>
+
+        <div id="ingestLogBox" class="ingest-log-box">
+          Esperando archivos. Todos los proyectos quedarán guardados automáticamente en tu selector superior.
+        </div>
+      </div>
+
+      <!-- PESTAÑA 1B: DISEÑAR PROYECTO DESDE CERO (ESTUDIO PREVIO / OFERTA EN 30 s) -->
+      <div id="ingestTabScratch" class="vs-body" style="display:none">
+        <div class="btn-row">
+          <div class="field-row">
+            <div class="field-label"><span>Nombre de la Nave / Instalación</span></div>
+            <input type="text" id="scrProjectName" class="ctrl-text" value="Nave Logística Sector A" placeholder="Ej: Nave Logística Cliente X" />
+          </div>
+          <div class="field-row">
+            <div class="field-label"><span>Cliente y Ubicación</span></div>
+            <input type="text" id="scrClientLoc" class="ctrl-text" value="Cliente Industrial · Pol. Industrial" />
+          </div>
+        </div>
+
+        <div class="btn-row-3">
+          <div class="field-row">
+            <div class="field-label"><span>Largo X × Ancho Y (m)</span></div>
+            <div class="btn-row" style="gap:6px">
+              <input type="number" id="scrLengthX" class="ctrl-text" value="48" min="8" max="160" step="1" title="Longitud X en metros" />
+              <input type="number" id="scrWidthY" class="ctrl-text" value="24" min="6" max="100" step="1" title="Anchura Y en metros" />
+            </div>
+          </div>
+          <div class="field-row">
+            <div class="field-label"><span>Alero / Cumbrera Z (m)</span></div>
+            <div class="btn-row" style="gap:6px">
+              <input type="number" id="scrEaveZ" class="ctrl-text" value="8.5" min="3.5" max="24" step="0.5" title="Altura alero (m)" />
+              <input type="number" id="scrRidgeZ" class="ctrl-text" value="9.8" min="3.5" max="28" step="0.5" title="Altura cumbrera (m)" />
+            </div>
+          </div>
+          <div class="field-row">
+            <div class="field-label"><span>Altura máx. almacenaje (m)</span></div>
+            <input type="number" id="scrStorHeight" class="ctrl-text" value="5.4" min="1.2" max="20" step="0.2" />
+          </div>
+        </div>
+
+        <div class="btn-row-3">
+          <div class="field-row">
+            <div class="field-label"><span>Tipología Sistema PCI</span></div>
+            <select id="scrSystemType" class="ctrl-input">
+              <option value="wet" selected>Rociadores Red Húmeda</option>
+              <option value="dry">Rociadores Tubería Seca</option>
+              <option value="esfr">Supresión Temprana ESFR</option>
+              <option value="deluge">Agua Pulverizada (Diluvio)</option>
+              <option value="foam">Agua-Espuma Baja Expansión</option>
+            </select>
+          </div>
+          <div class="field-row">
+            <div class="field-label"><span>Configuración (UNE-EN 12845)</span></div>
+            <select id="scrStorageType" class="ctrl-input">
+              <option value="ST4" selected>Estanterías Paletizadas (ST4)</option>
+              <option value="ST1">Apilado Libre en Bloques (ST1)</option>
+              <option value="RO3"> Proceso Industrial (RO3)</option>
+              <option value="RO2">Actividad Ligera / Taller (RO2)</option>
+            </select>
+          </div>
+          <div class="field-row">
+            <div class="field-label"><span>Categoría Mercancía</span></div>
+            <select id="scrCategory" class="ctrl-input">
+              <option value="I">Categoría I (Incombustible/Metal)</option>
+              <option value="II" selected>Categoría II (Madera/Cartón/Palet)</option>
+              <option value="III">Categoría III (Plásticos no exp.)</option>
+              <option value="IV">Categoría IV (Plástico espumado)</option>
+              <option value="APQ">Líquidos Inflamables (MIE APQ)</option>
+            </select>
+          </div>
+        </div>
+
+        <div id="scrNormativePreview" class="scratch-preview-box"></div>
+
+        <div class="btn-row">
+          <select id="scrTargetFamilySelect" class="ctrl-input" style="max-width:250px" title="Crear como proyecto nuevo o como nueva versión v.2 de otro">
+            <option value="">✨ Guardar como Proyecto Nuevo (v.1)</option>
+          </select>
+          <button id="btnBuildFromScratch" class="btn btn-auto-video">
+            🚀 Generar Instalación 3D Completa y Guardar en mi Web
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ================================================================== -->
+    <!-- 1C. MODAL BIBLIOTECA DE PROYECTOS Y COMPARADOR DE VERSIONES (v.1/v.2) -->
+    <!-- ================================================================== -->
+    <div id="projectLibraryModal" class="floating-modal ingest-modal" style="width:min(760px, 95vw)">
+      <div class="vs-head">
+        <div>
+          <span class="vs-title">Biblioteca Permanente de Proyectos y Comparador de Versiones Parejas</span>
+          <span class="vs-badge">100% PRIVADO EN TU NAVEGADOR</span>
+        </div>
+        <button id="projLibCloseBtn" class="insp-close" title="Cerrar">✕</button>
+      </div>
+      <div class="vs-body">
+        <div class="btn-row" style="justify-content:space-between;align-items:center">
+          <span style="font-size:12px;opacity:0.88">Todos tus proyectos y revisiones CYPE (<code>v.1</code>, <code>v.2</code>...) se conservan sin sobrescribirse jamás.</span>
+          <div class="btn-row" style="width:auto;gap:6px">
+            <button id="btnCloneCurrentAsNewVersion" class="btn btn-free-video" style="width:auto;padding:6px 11px;white-space:nowrap">
+              ➕ Clonar Actual como Nueva Versión (v.+1)
+            </button>
+            <button id="btnSyncAllGithubCloud" class="btn btn-auto-video" style="width:auto;padding:6px 12px;white-space:nowrap">
+              💾 Exportar Copia Privada (.JSON en PC)
+            </button>
+          </div>
+        </div>
+
+        <div id="projLibraryFamiliesList" class="audit-checks-list" style="max-height:260px;overflow-y:auto"></div>
+
+        <div id="pairedCompareSection" class="ctrl-section" style="display:none;margin-top:6px">
+          <div class="sec-title">Comparativa Técnica Lado a Lado entre Versiones Parejas</div>
+          <div class="btn-row" style="margin-bottom:6px">
+            <select id="cmpSelectA" class="ctrl-input"></select>
+            <span style="font-weight:700;padding:0 6px">🆚</span>
+            <select id="cmpSelectB" class="ctrl-input"></select>
+          </div>
+          <div id="pairedCompareTableWrap"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ================================================================== -->
+    <!-- 2. DRAWER DE AUDITORÍA NORMATIVA OCA + CHAT COLOQUIAL              -->
+    <!-- ================================================================== -->
+    <div id="auditChatDrawer" class="floating-modal audit-chat-drawer">
+      <div class="vs-head">
+        <div>
+          <span class="vs-title">Verificador Previo Normativo (29 Normas) &amp; Asistente Técnico</span>
+          <span id="auditScoreBadge" class="vs-badge">VERIFICADO</span>
+        </div>
+        <button id="auditChatCloseBtn" class="insp-close" title="Cerrar">✕</button>
+      </div>
+
+      <div class="audit-tabs">
+        <button class="audit-tab active" data-audit-tab="audit">Dictamen Normativo OCA</button>
+        <button class="audit-tab" data-audit-tab="chat">Chat Técnico Coloquial</button>
+      </div>
+
+      <div id="auditPaneContent" class="audit-pane active">
+        <div id="auditSummaryBanner" class="audit-summary-banner"></div>
+        <div id="auditChecksList" class="audit-checks-list"></div>
+      </div>
+
+      <div id="chatPaneContent" class="audit-pane">
+        <div class="chat-norm-notice">
+          Pide cambios en lenguaje cotidiano (ej. <em>«oye lo que se almacena son cajas de plástico a 4,8 m»</em>, <em>«pon boquilla K=40»</em>, <em>«¿cumple con la OCA?»</em>). Los cálculos se ejecutan siempre con <strong>tablas normativas exactas en código</strong>.
+        </div>
+        <div id="chatMessages" class="chat-messages"></div>
+        <div id="chatSuggestions" class="chat-suggestions"></div>
+        <div class="chat-input-row">
+          <input type="text" id="chatInput" class="ctrl-text" placeholder="Escribe qué quieres consultar o modificar en directo..." />
+          <button id="btnSendChat" class="btn btn-free-video" style="width:auto;padding:7px 14px">Enviar</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ================================================================== -->
+    <!-- 3. MODAL GENERADOR OFICIAL NIST FDS v6 + NUBE GITHUB ACTIONS 0 €   -->
+    <!-- ================================================================== -->
+    <div id="fdsCloudModal" class="floating-modal fds-modal">
+      <div class="vs-head">
+        <div>
+          <span class="vs-title">CFD Prestacional Oficial — NIST FDS v6 + Smokeview (Sustituto Libre de PyroSim)</span>
+          <span class="vs-badge">RD 164/2025 Art. 10.3 · 0,00 €</span>
+        </div>
+        <button id="fdsCloseBtn" class="insp-close" title="Cerrar">✕</button>
+      </div>
+      <div class="vs-body">
+        <div class="fds-intro">
+          Genera el archivo oficial <code>.fds</code> con geometría, obstáculos, estanterías/cisterna, reacción química y todos los emisores CYPE (<code>K</code>, <code>RTI</code>, <code>T_act</code>) más sondas de tenabilidad (<code>UNE-ISO 23932</code> / <code>UNE-ISO 16730-1</code>). Ejecutable gratis en la nube de GitHub Actions sin instalar nada en tu PC.
+        </div>
+
+        <div class="btn-row-3">
+          <div class="field-row">
+            <div class="field-label"><span>Tamaño celda malla CFD</span></div>
+            <select id="fdsCellSizeSelect" class="ctrl-input">
+              <option value="0.25">0,25 m (Rápido nube ~4 min)</option>
+              <option value="0.20" selected>0,20 m (Estándar OCA)</option>
+              <option value="0.15">0,15 m (Malla fina)</option>
+            </select>
+          </div>
+          <div class="field-row">
+            <div class="field-label"><span>Duración simulación</span></div>
+            <select id="fdsDurationSelect" class="ctrl-input">
+              <option value="120">120 s (Activación)</option>
+              <option value="300" selected>300 s (5 min ASET)</option>
+              <option value="600">600 s (10 min)</option>
+            </select>
+          </div>
+          <div class="field-row">
+            <div class="field-label"><span>Combustible (&amp;REAC)</span></div>
+            <select id="fdsFuelSelect" class="ctrl-input">
+              <option value="HEXAMINE_PLASTIC">Hexamina + Big-Bag PP</option>
+              <option value="HEPTANE_ADR">Disolvente / Hidrocarburo ADR</option>
+              <option value="WOOD_PALLETS">Palets Madera / Cartón (Cat. II)</option>
+              <option value="POLYURETHANE_CAT4">Plástico Expandido PU (Cat. IV)</option>
+            </select>
+          </div>
+        </div>
+
+        <textarea id="fdsCodePreview" class="fds-code-preview" readonly spellcheck="false"></textarea>
+
+        <div class="btn-row">
+          <button id="btnDownloadFds" class="btn btn-auto-video">
+            ⬇ Descargar Archivo Oficial .FDS
+          </button>
+          <input type="file" id="fdsCsvInput" accept=".csv" style="display:none" />
+          <button id="btnImportFdsCsv" class="btn btn-free-video">
+            📈 Graficar Resultados CSV de FDS
+          </button>
+        </div>
+
+        <div class="fds-cloud-box">
+          <div class="sec-title">Ejecución Cloud Gratuita (GitHub Actions · 2.000 min/mes a 0 €)</div>
+          <div class="btn-row">
+            <input type="text" id="ghRepoInput" class="ctrl-text" placeholder="usuario/repositorio-pci-fds" />
+            <input type="password" id="ghTokenInput" class="ctrl-text" placeholder="GitHub Token (workflow)" />
+            <button id="btnDispatchFdsCloud" class="btn" style="white-space:nowrap">☁ Lanzar en Nube</button>
+          </div>
+          <div id="fdsCloudStatus" class="vs-hint" style="border-top:none;padding-top:2px">
+            Workflow incluido en <code>.github/workflows/nist-fds-cloud.yml</code>.
+          </div>
+        </div>
+
+        <canvas id="fdsCsvChartCanvas" class="fds-chart-canvas" width="580" height="140" style="display:none"></canvas>
+      </div>
+    </div>
+
+    <!-- ================================================================== -->
+    <!-- 4. MODAL PROYECTO DE CONCLUSIÓN + ENLACE WEB CLIENTE               -->
+    <!-- ================================================================== -->
+    <div id="reportClientModal" class="floating-modal report-modal">
+      <div class="vs-head">
+        <div>
+          <span class="vs-title">Proyecto de Conclusión, Vistas/Planos y Enlace Web para Cliente</span>
+          <span class="vs-badge">ENTREGABLES EN RAM LOCAL</span>
+        </div>
+        <button id="reportCloseBtn" class="insp-close" title="Cerrar">✕</button>
+      </div>
+      <div class="vs-body">
+        <div class="btn-row">
+          <div class="field-row">
+            <div class="field-label"><span>Título del Proyecto</span></div>
+            <input type="text" id="repClientTitle" class="ctrl-text" />
+          </div>
+          <div class="field-row">
+            <div class="field-label"><span>Membrete / Autoría (solo en RAM local, nunca se sube)</span></div>
+            <input type="text" id="repAuthorName" class="ctrl-text" value="Estudio de Ingeniería PCI" placeholder="Escribe aquí en RAM tu nombre / empresa solo al exportar" />
+          </div>
+        </div>
+
+        <div class="field-row">
+          <div class="field-label"><span>Enlace Web Interactivo para el Cliente (Modo Presentación Auto-Play)</span></div>
+          <div class="btn-row">
+            <input type="text" id="repShareUrlInput" class="ctrl-text" readonly />
+            <button id="btnCopyClientLink" class="btn btn-free-video" style="width:auto;padding:6px 12px;white-space:nowrap">Copiar Link</button>
+            <button id="btnSaveFirebaseCloud" class="btn" style="width:auto;padding:6px 12px;white-space:nowrap" title="Descargar archivo .JSON privado en tu PC (los nombres y datos de clientes nunca se suben al repositorio público)">💾 Guardar .JSON Privado (PC)</button>
+          </div>
+        </div>
+
+        <div class="ctrl-section" style="margin:4px 0;padding:8px 10px">
+          <div class="sec-title">Criterios de Redacción de Memoria Técnica Editable (.DOCX)</div>
+          <div class="btn-row">
+            <div class="field-row">
+              <div class="field-label"><span>Base documental del expediente</span></div>
+              <select id="pciDocBaseMode" class="ctrl-input">
+                <option value="prev_engineering">Apoyar en proyecto general previo de planta (como en Nave 12)</option>
+                <option value="standalone" selected>Memoria íntegra desde datos propios del modelo</option>
+              </select>
+            </div>
+            <div class="field-row">
+              <div class="field-label"><span>Configuración del Puesto de Control</span></div>
+              <select id="pciCtrlStationMode" class="ctrl-input">
+                <option value="supervised_ce" selected>Válvula supervisada tamper + presostato + flujo CE (Recomendado OCA)</option>
+                <option value="nave12_unsupervised">Como en Nave 12 (válvula asiento + flujo módulo direccionable)</option>
+              </select>
+            </div>
+          </div>
+          <div class="btn-row" style="margin-top:6px">
+            <button id="btnDownloadDocx" class="btn btn-auto-video">
+              📝 Descargar Memoria Técnica en Word (.DOCX Editable)
+            </button>
+            <button id="btnDownloadBoqCsv" class="btn btn-free-video">
+              📊 Descargar Mediciones y Materiales (.CSV Excel)
+            </button>
+          </div>
+        </div>
+
+        <div class="btn-row">
+          <button id="btnCaptureViewsAndReport" class="btn btn-free-video">
+            📄 Dossier Visual Cliente (4 Vistas 3D + Curva P-Q + Dictamen OCA)
+          </button>
+          <button id="btnExportClientStandalone" class="btn btn-free-video">
+            🌐 Descargar Visor Cliente (.HTML Auto-Play)
+          </button>
+        </div>
+
+        <div id="reportPreviewStrip" class="report-preview-strip"></div>
+      </div>
+    </div>
+
+    <!-- ================================================================== -->
+    <!-- 5. EXPORTADOR DE VÍDEO 1080p COMPRIMIDO (<= 14 MB)                 -->
+    <!-- ================================================================== -->
+    <div id="videoStudioPanel" class="video-studio-panel">
+      <div class="vs-head">
+        <div>
+          <span class="vs-title">Exportador de Vídeo 1080p para Cliente</span>
+          <span id="vidFormatBadge" class="vs-badge">MP4 H.264</span>
+        </div>
+        <button id="vidCloseBtn" class="insp-close" title="Cerrar">✕</button>
+      </div>
+      <div class="vs-body">
+        <div class="field-row">
+          <div class="field-label"><span>Referencia de Cliente en cabecera (opcional)</span></div>
+          <input type="text" id="vidClientTitle" class="ctrl-text" placeholder="Ej: Estudio Técnico PCI — Propiedad" maxlength="65" />
+        </div>
+        <div class="field-row">
+          <div class="field-label"><span>Perfil de compresión H.264 (apto para adjuntar por correo)</span></div>
+          <select id="vidQualitySelect" class="ctrl-input">
+            <option value="email_14mb" selected>Correo / Outlook HD Comprimido (≤ 14 MB garantizado · 1080p nítido)</option>
+            <option value="master_hq">Máster Presentación Alta Tasa (14 Mbps)</option>
+          </select>
+        </div>
+        <div class="btn-row">
+          <div class="field-row">
+            <div class="field-label"><span>Resolución y fluidez</span></div>
+            <select id="vidFpsSelect" class="ctrl-input">
+              <option value="30" selected>1920×1080 Full HD · 30 fps</option>
+              <option value="60">1920×1080 Full HD · 60 fps</option>
+            </select>
+          </div>
+          <div class="field-row">
+            <div class="field-label"><span>Duración Auto-Secuencia</span></div>
+            <select id="vidAutoDurSelect" class="ctrl-input">
+              <option value="18">18 s (~8,5 MB en Correo)</option>
+              <option value="25" selected>25 s (~11,5 MB en Correo)</option>
+              <option value="40">40 s (≤ 13,5 MB auto)</option>
+            </select>
+          </div>
+        </div>
+        <label class="chk-row">
+          <input type="checkbox" id="chkVidHud" checked /> Incluir telemetría CYPE, reloj y curva P(Q)
+        </label>
+        <label class="chk-row">
+          <input type="checkbox" id="chkVidCallouts" checked /> Incluir etiquetas técnicas flotantes 3D
+        </label>
+        <label class="chk-row">
+          <input type="checkbox" id="chkVidOrbit" checked /> Movimiento orbital cinemático de cámara
+        </label>
+        <div class="vs-actions">
+          <button id="btnStartAutoVideo" class="btn btn-auto-video">
+            Grabar Auto-Secuencia Cliente 1080p (1 Clic)
+          </button>
+          <button id="btnStartFreeVideo" class="btn btn-free-video">
+            Grabación Manual Libre (● REC)
+          </button>
+        </div>
+        <div class="vs-hint">
+          El perfil <strong>Correo / Outlook (≤ 14 MB)</strong> ajusta dinámicamente el bitrate H.264 para enviar por email corporativo sin perder nitidez Full HD.
+        </div>
+      </div>
+    </div>
+
+    <!-- FICHA TÉCNICA DE LA MEMORIA -->
+    <div id="memoriaSheetPanel" class="memoria-sheet-panel">
+      <div class="vs-head">
+        <div>
+          <span class="vs-title" id="memSheetTitle">Ficha Técnica — Resumen de Ingeniería PCI</span>
+          <span class="vs-badge">DOCUMENTO Nº 1 + ANEXOS</span>
+        </div>
+        <button id="memSheetCloseBtn" class="insp-close" title="Cerrar">✕</button>
+      </div>
+      <div id="memSheetBody" class="mem-sheet-body"></div>
+    </div>
+
+    <!-- ================================================================== -->
+    <!-- 6. MODAL DE DIAGNÓSTICO DE FALLO / DÉFICIT Y SOLUCIÓN GUIADA       -->
+    <!-- ================================================================== -->
+    <div id="failureDiagModal" class="floating-modal failure-diag-modal">
+      <div class="vs-head">
+        <div>
+          <span class="vs-title">Diagnóstico de Fallo / Déficit y Solución Guiada</span>
+          <span id="fdmStateBadge" class="vs-badge">ANÁLISIS EN VIVO</span>
+        </div>
+        <button id="failureDiagCloseBtn" class="insp-close" title="Cerrar">✕</button>
+      </div>
+      <div id="fdmBodyContent" class="vs-body"></div>
+    </div>
+
+    <!-- INSPECTOR INTERACTIVO DE NUDO / TRAMO -->
+    <div id="inspectorCard" class="inspector-card">
+      <div class="insp-head">
+        <span id="inspTitle">Nudo CYPE</span>
+        <button id="inspClose" class="insp-close" title="Cerrar">✕</button>
+      </div>
+      <div id="inspBody" class="insp-grid"></div>
+      <button id="inspToggleHeadBtn" class="insp-btn">Forzar apertura</button>
+    </div>
+
+    <!-- PANEL IZQUIERDO: SIMULACIÓN, SALA DE BOMBAS Y RED (100% FUNCIONES INTACTAS) -->
+    <aside id="leftControlDrawer" class="side-panel left-panel">
+      <div class="panel-header">
+        <div>
+          <h2>Control &amp; Sala de Bombas</h2>
+          <span class="panel-subtitle">Simulación térmica e hidráulica</span>
+        </div>
+        <span class="panel-tag">CYPE</span>
+      </div>
+      <div class="panel-body">
+        <div class="ctrl-section hero-fire-card">
+          <div class="btn-row">
+            <button id="btnIgnite" class="btn btn-ignite">🔥 Iniciar Incendio</button>
+            <button id="btnResetAll" class="btn">Reiniciar</button>
+          </div>
+          <div class="btn-row">
+            <button id="btnPickFire" class="btn btn-pick" title="Haz clic en varios puntos del modelo 3D (o Shift + Clic) para sumar múltiples focos simultáneos">
+              ＋ Clic Fuegos 3D
+            </button>
+            <button id="btnExtinguishAll" class="btn" title="Apagar todos los focos activos y cerrar emisores">
+              Apagar Fuegos
+            </button>
+          </div>
+          <div id="activeFiresList" class="fires-list" style="display:none"></div>
+          <div id="delugeActionRow" style="display:none">
+            <div class="btn-row">
+              <button id="btnManualDeluge" class="btn btn-deluge" title="Pulsador amarillo UNE-EN 12094-3: disparo manual inmediato INBAL">
+                Disparo [PD]
+              </button>
+              <button id="btnAbortDeluge" class="btn" title="Pulsador azul UNE-EN 12094-3: bloqueo manual de extinción">
+                Paro / Bloqueo [PP]
+              </button>
+            </div>
+          </div>
+          <div class="btn-row-3">
+            <button class="btn active-speed" data-speed="1">1× Real</button>
+            <button class="btn" data-speed="2">2× Rápido</button>
+            <button class="btn" data-speed="5">5× Turbo</button>
+          </div>
+        </div>
+
+        <div class="ctrl-section">
+          <div class="sec-title">Hipótesis Oficiales Listado CYPE</div>
+          <div id="cypeBenchmarksList" style="display:flex;flex-direction:column;gap:6px"></div>
+        </div>
+
+        <div class="ctrl-section fault-section">
+          <div class="sec-title">Escenarios y Pruebas de Fallo</div>
+          <div class="btn-row">
+            <button class="btn" data-fault-preset="design_ok">1. Diseño OK</button>
+            <button class="btn" data-fault-preset="blackout_diesel">2. Corte → Diésel</button>
+            <button class="btn" data-fault-preset="undersized_pipe">3. Tubería Justa</button>
+            <button class="btn" data-fault-preset="clogged_strainer">4. Filtro Sucio</button>
+          </div>
+        </div>
+
+        <div class="ctrl-section">
+          <div class="sec-title">Foco de Incendio y Emisores</div>
+          <div id="rowFireZone" class="field-row">
+            <div class="field-label"><span>Zona de inicio</span></div>
+            <select id="fireZoneSelect" class="ctrl-input"></select>
+          </div>
+          <div id="rowKScale" class="field-row">
+            <div class="field-label"><span>Factor K emisores</span></div>
+            <select id="kScaleSelect" class="ctrl-input">
+              <option value="1">100% — Factor K exacto CYPE</option>
+              <option value="0.7">70% — Reducir K</option>
+              <option value="1.4">140% — Aumentar K (K80 → K115)</option>
+            </select>
+          </div>
+          <div id="rowRti" class="field-row">
+            <div class="field-label"><span>Inercia térmica bulbo (RTI)</span></div>
+            <select id="rtiSelect" class="ctrl-input">
+              <option value="cype">Estándar CYPE (RTI ~95)</option>
+              <option value="35">Respuesta Rápida QR (RTI ~35)</option>
+              <option value="140">Respuesta Estándar Lenta (RTI ~140)</option>
+            </select>
+          </div>
+          <div id="rowFireGrowth" class="field-row">
+            <div class="field-label"><span>Crecimiento fuego (α·t²)</span></div>
+            <select id="fireGrowthSelect" class="ctrl-input">
+              <option value="0.047">Rápido — Palets (0,047 kW/s²)</option>
+              <option value="0.085" selected>Muy Rápido — Estanterías (0,085 kW/s²)</option>
+              <option value="0.180">Ultraprápido — Inflamables APQ (0,18 kW/s²)</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="ctrl-section">
+          <div class="sec-title">Grupo de Bombeo (UNE 23500)</div>
+          <div id="rowQRated" class="field-row">
+            <div class="field-label">
+              <span>Caudal nominal (Q_nom)</span>
+              <span id="qRatedVal" class="field-val">5995 L/min</span>
+            </div>
+            <input type="range" id="qRatedSlider" min="400" max="10000" step="25" value="5995" />
+          </div>
+          <div id="rowPRated" class="field-row">
+            <div class="field-label">
+              <span>Presión diseño (P_nom)</span>
+              <span id="pRatedVal" class="field-val">5.03 bar</span>
+            </div>
+            <input type="range" id="pRatedSlider" min="1.5" max="11.0" step="0.05" value="5.03" />
+          </div>
+          <div id="rowPumpSpeed" class="field-row fault-section">
+            <div class="field-label">
+              <span>Régimen bomba eléctrica</span>
+              <span id="pumpSpeedVal" class="field-val">100%</span>
+            </div>
+            <input type="range" id="pumpSpeedSlider" min="60" max="110" step="1" value="100" />
+          </div>
+          <label id="lblBlackout" class="chk-row danger fault-section">
+            <input type="checkbox" id="chkBlackout" /> Corte eléctrico general (Test Blackout)
+          </label>
+          <label id="lblJockeyAuto" class="chk-row">
+            <input type="checkbox" id="chkJockeyAuto" checked /> Bomba Jockey Automática
+          </label>
+          <label id="lblElectricAuto" class="chk-row">
+            <input type="checkbox" id="chkElectricAuto" checked /> Electrobomba Principal Auto
+          </label>
+          <label id="lblDieselAuto" class="chk-row">
+            <input type="checkbox" id="chkDieselAuto" checked /> Motobomba Diésel Reserva Auto
+          </label>
+        </div>
+
+        <div class="ctrl-section fault-section">
+          <div class="sec-title">Red Hazen-Williams y Válvulas</div>
+          <div id="rowMainDia" class="field-row">
+            <div class="field-label">
+              <span>Escala Colectores (DN ≥ 65)</span>
+              <span id="mainDiaVal" class="field-val">100% DN CYPE</span>
+            </div>
+            <input type="range" id="mainDiaSlider" min="0.60" max="1.30" step="0.02" value="1.00" />
+          </div>
+          <div id="rowBranchDia" class="field-row">
+            <div class="field-label">
+              <span>Escala Ramales (DN ≤ 50)</span>
+              <span id="branchDiaVal" class="field-val">100% DN CYPE</span>
+            </div>
+            <input type="range" id="branchDiaSlider" min="0.60" max="1.30" step="0.02" value="1.00" />
+          </div>
+          <div id="rowCFactor" class="field-row">
+            <div class="field-label"><span>Coeficiente C Hazen-Williams</span></div>
+            <select id="cFactorSelect" class="ctrl-input">
+              <option value="cype">Calibrado exacto CYPE</option>
+              <option value="140">C = 140 (Acero nuevo)</option>
+              <option value="120">C = 120 (Acero UNE-EN 12845)</option>
+              <option value="100">C = 100 (Red seca / envejecida)</option>
+              <option value="80">C = 80 (Incrustación severa)</option>
+            </select>
+          </div>
+          <div id="rowElevOffset" class="field-row">
+            <div class="field-label">
+              <span>Sobrecota geométrica (+ΔZ)</span>
+              <span id="elevOffsetVal" class="field-val">+0.0 m (0.00 bar)</span>
+            </div>
+            <input type="range" id="elevOffsetSlider" min="-2" max="18" step="0.5" value="0" />
+          </div>
+          <div id="rowBie" class="field-row">
+            <div class="field-label"><span>Simultaneidad BIEs</span></div>
+            <select id="bieSelect" class="ctrl-input">
+              <option value="0">0 L/min (Sin BIE)</option>
+              <option value="160">160 L/min (1 BIE Ø45 s/ RD 164/2025)</option>
+              <option value="200">200 L/min (2 BIEs Ø25 mm)</option>
+              <option value="400">400 L/min (2 BIEs Ø45 mm)</option>
+            </select>
+          </div>
+          <div id="rowStrainer" class="field-row">
+            <div class="field-label">
+              <span>Obstrucción filtro aspiración</span>
+              <span id="strainerVal" class="field-val">0%</span>
+            </div>
+            <input type="range" id="strainerSlider" min="0" max="92" step="2" value="0" />
+          </div>
+          <div id="rowValve" class="field-row">
+            <div class="field-label">
+              <span>Cierre parcial puesto control</span>
+              <span id="valveVal" class="field-val">0% cerrada</span>
+            </div>
+            <input type="range" id="valveSlider" min="0" max="92" step="2" value="0" />
+          </div>
+        </div>
+      </div>
+    </aside>
+
+    <!-- PANEL DERECHO: RESULTADOS EN TIEMPO REAL, CURVA P(Q) Y MATRIZ EMISORES -->
+    <aside id="rightTelemetryDrawer" class="side-panel right-panel">
+      <div class="panel-header">
+        <div>
+          <h2>Resultados &amp; Telemetría</h2>
+          <span class="panel-subtitle">Pasa el ratón o haz clic en estado</span>
+        </div>
+        <span class="panel-tag">EN VIVO</span>
+      </div>
+      <div class="panel-body">
+        <button type="button" id="rightStatePill" class="telemetry-pill clickable-state-pill">SISTEMA EN ESPERA — PRESURIZADO</button>
+
+        <div class="ctrl-section">
+          <table class="kpi-table">
+            <tr id="rowKpiFlow"><td>Caudal total sistema</td><td id="kpiFlow">0.0 L/min (0.0 m³/h)</td></tr>
+            <tr id="rowKpiHeaderP"><td>Presión colector impulsión</td><td id="kpiHeaderP">8.50 bar</td></tr>
+            <tr id="rowKpiOpenHeads"><td>Emisores abiertos</td><td id="kpiOpenHeads">0 / 133 uds.</td></tr>
+            <tr id="rowKpiWorstHead"><td>Emisor más desfavorable</td><td id="kpiWorstHead">-- (Cerrados)</td></tr>
+            <tr id="rowKpiDensity"><td>Densidad real vs Diseño</td><td id="kpiDensity">0.0 / 15.0 mm/min</td></tr>
+            <tr id="rowKpiHrr"><td>Potencia incendio (HRR)</td><td id="kpiHrr">0 kW (pico 0 kW)</td></tr>
+            <tr id="rowKpiShaftPower"><td>Potencia eje bomba</td><td id="kpiShaftPower">0.0 kW (JOCKEY)</td></tr>
+            <tr id="rowKpiNpsh"><td>NPSHa disponible</td><td id="kpiNpsh" class="val-ok">13.1 m / req. 4.2 m</td></tr>
+            <tr id="rowKpiVelocity"><td>Velocidad Colector / Ramal</td><td id="kpiVelocity">0.00 / 0.00 m/s</td></tr>
+            <tr id="rowKpiEndurance"><td>Reserva Aljibe PCI</td><td id="kpiEndurance">600 m³ disponibles</td></tr>
+          </table>
+        </div>
+
+        <div class="ctrl-section">
+          <div class="sec-title">Balance de Presiones al Punto Remoto</div>
+          <table class="kpi-table">
+            <tr id="rowPbStatic"><td>Altura geométrica (ΔZ)</td><td id="pbStatic">0.00 bar</td></tr>
+            <tr id="rowPbRiser"><td>Puesto de control y montante</td><td id="pbRiser">0.00 bar</td></tr>
+            <tr id="rowPbNetwork"><td>Fricción red (malla + ramal)</td><td id="pbNetwork">0.00 bar</td></tr>
+            <tr id="rowPbResidual"><td><b>Presión residual en emisor</b></td><td id="pbResidual"><b>8.50 bar</b></td></tr>
+          </table>
+        </div>
+
+        <div id="diagBox" class="diag-box">
+          Red lista. Pulsa Iniciar Incendio o elige una hipótesis CYPE.
+        </div>
+
+        <div class="chart-wrap">
+          <div class="chart-title">
+            <span>CURVA BOMBA P(Q) vs RED</span>
+            <span class="chart-ref-dot">● Punto CYPE</span>
+          </div>
+          <canvas id="pumpCurveCanvas"></canvas>
+        </div>
+
+        <div class="ctrl-section">
+          <div class="sec-title">Matriz de Emisores (°C / Presión bar)</div>
+          <div id="headsGrid" class="heads-grid"></div>
+        </div>
+      </div>
+    </aside>
+  </main>
+
+  <script type="module">
+/* __INLINE_JS__ */
+  </script>
+</body>
+</html>
