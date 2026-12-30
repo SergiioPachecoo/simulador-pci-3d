@@ -1,0 +1,51 @@
+name: NIST FDS v6 Cloud Solver (Coste 0 EUR)
+
+on:
+  workflow_dispatch:
+    inputs:
+      chid:
+        description: 'Identificador del caso FDS (CHID)'
+        required: true
+        default: 'pci3d_case'
+      fds_base64:
+        description: 'Archivo .fds codificado en Base64 desde la PCI 3D Studio v2'
+        required: true
+
+jobs:
+  run-nist-fds:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Preparar directorio de simulacion CFD
+        run: |
+          mkdir -p fds_run
+          echo "${{ inputs.fds_base64 }}" | base64 -d > "fds_run/${{ inputs.chid }}.fds"
+          head -n 25 "fds_run/${{ inputs.chid }}.fds"
+
+      - name: Descargar paquete oficial gratuito NIST FDS v6 para Linux (0 EUR)
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq openmpi-bin libopenmpi-dev wget
+          wget -q https://github.com/firemodels/fds/releases/download/FDS-6.9.1/FDS-6.9.1_SMV-6.9.1_lnx.sh -O fds_installer.sh
+          chmod +x fds_installer.sh
+          ./fds_installer.sh --prefix=/opt/fds6 <<EOF
+          y
+          EOF
+
+      - name: Ejecutar solver CFD NIST FDS en paralelo (MPI)
+        working-directory: fds_run
+        run: |
+          source /opt/fds6/FDS6/bin/FDS6VARS.sh || true
+          export OMP_NUM_THREADS=2
+          /opt/fds6/FDS6/bin/fds "${{ inputs.chid }}.fds"
+
+      - name: Empaquetar curvas CSV (_hrr.csv, _devc.csv) y archivos Smokeview (.smv)
+        uses: actions/upload-artifact@v4
+        with:
+          name: resultados-fds-${{ inputs.chid }}
+          path: |
+            fds_run/*.csv
+            fds_run/*.out
+            fds_run/*.smv
+            fds_run/*.s3d
+            fds_run/*.fds
